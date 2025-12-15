@@ -1,10 +1,6 @@
 using System.Collections;
-using Unity.Behavior;
-using UnityEditor.UI;
 using UnityEngine;
-using UnityEngine.AI;
 using UnityEngine.InputSystem;
-using Unity.Behavior;
 
 public class Entity : MonoBehaviour
 {
