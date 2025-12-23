@@ -3,24 +3,26 @@ using UnityEngine;
 public class Enemy_Chaser : Enemy
 {
     [Header("Ustawienia Poœcigu")]
-    [SerializeField] private float detectionRange = 6f;    // Zasiêg wzroku
-    [SerializeField] private float stopChaseRange = 8f;    // Dystans, po którym przestaje goniæ
-    [SerializeField] private float jumpHeightThreshold = 1.0f; // Minimalna ró¿nica wysokoœci, by skoczyæ
-    [SerializeField] private float jumpDistanceThreshold = 3.0f; // Jak blisko musi byæ (poziomo), ¿eby skoczyæ
+    [SerializeField] private float detectionRange = 6f;
+    [SerializeField] private float stopChaseRange = 8f;
+
+    [Header("Ustawienia Skoku")]
+    [SerializeField] private float jumpHeightThreshold = 1.5f; // Jak wysoko musi byæ gracz, ¿eby wróg chcia³ skoczyæ
+    [SerializeField] private float jumpDistanceMax = 4.0f;     // Maksymalny zasiêg skoku (¿eby nie skaka³ z drugiego koñca mapy)
+    [SerializeField] private float jumpDistanceMin = 1.5f;     // MINIMALNY dystans (¿eby nie skaka³ bêd¹c idealnie pod graczem)
 
     private Transform targetPlayer;
     private bool isChasing = false;
 
     protected override void Update()
     {
-        // 1. Próba wykrycia gracza (jeœli jeszcze nie gonimy)
+        // 1. Wykrywanie gracza
         if (!isChasing)
         {
             DetectPlayer();
         }
         else
         {
-            // SprawdŸ czy gracz nie uciek³ za daleko
             float distanceToTarget = Vector3.Distance(transform.position, targetPlayer.position);
             if (distanceToTarget > stopChaseRange)
             {
@@ -28,34 +30,29 @@ public class Enemy_Chaser : Enemy
             }
         }
 
-        // 2. Logika Zachowania
+        // 2. Wybór zachowania
         if (isChasing && targetPlayer != null)
         {
-            // LOGIKA POŒCIGU (Nadpisuje patrol)
             ChaseLogic();
         }
         else
         {
-            // LOGIKA PATROLU (Z klasy Enemy)
-            base.Update();
+            base.Update(); // Patrol A <-> B
         }
     }
 
     private void DetectPlayer()
     {
-        // Szukamy obiektów na warstwie zdefiniowanej w Entity jako 'whatIsTarget'
         Collider[] hits = Physics.OverlapSphere(attackPoint.position, detectionRange, whatIsTarget);
-
         foreach (Collider hit in hits)
         {
-            // Sprawdzamy, czy to faktycznie Entity (i nie my sami)
             Entity potentialTarget = hit.GetComponent<Entity>();
             if (potentialTarget != null && potentialTarget != this)
             {
                 targetPlayer = hit.transform;
                 isChasing = true;
-                Debug.Log("Zauwa¿y³em gracza! Rozpoczynam poœcig.");
-                break; // Znaleziono cel, przerywamy pêtlê
+                Debug.Log("WIDZÊ GRACZA!");
+                break;
             }
         }
     }
@@ -64,77 +61,69 @@ public class Enemy_Chaser : Enemy
     {
         isChasing = false;
         targetPlayer = null;
-        Debug.Log("Gracz uciek³. Wracam do patrolu.");
+        Debug.Log("Zgubi³em gracza.");
     }
 
     private void ChaseLogic()
     {
-        // --- A. KIERUNEK I RUCH ---
+        // A. Oblicz kierunek
         Vector3 directionToPlayer = targetPlayer.position - transform.position;
 
-        // Ustal kierunek patrzenia
-        if (directionToPlayer.z > 0)
-            facingRight = true;
-        else
-            facingRight = false;
+        if (directionToPlayer.z > 0) facingRight = true;
+        else facingRight = false;
 
-        // Ustal prêdkoœæ (nieco szybciej ni¿ zwyk³y chód, opcjonalnie)
+        // B. Ruch
         float chaseSpeed = Walkspeed * 1.2f;
+        if (facingRight) velocity = new Vector3(0f, 0f, 1) * chaseSpeed;
+        else velocity = new Vector3(0f, 0f, -1) * chaseSpeed;
 
-        if (facingRight)
-            velocity = new Vector3(0f, 0f, 1) * chaseSpeed;
-        else
-            velocity = new Vector3(0f, 0f, -1) * chaseSpeed;
-
-        // Wykonaj ruch
         HandleMovement(velocity);
 
-        // --- B. ANIMACJE I OBRÓT ---
+        // C. Animacje i Obrót
         HandleAnimations(velocity.z);
         anim.SetFloat("XVelocity", facingRight ? 1f : -1f);
 
-        // Sztywny obrót modelu (tak jak w Enemy)
-        if (facingRight)
-            tr.rotation = new Quaternion(0, -0.707106829f, 0, 0.707106829f);
-        else
-            tr.rotation = new Quaternion(0, 0.707106829f, 0, 0.707106829f);
+        if (facingRight) tr.rotation = new Quaternion(0, -0.707106829f, 0, 0.707106829f);
+        else tr.rotation = new Quaternion(0, 0.707106829f, 0, 0.707106829f);
 
-        // --- C. ATAK ---
-        HandleAttack(); // U¿ywa logiki ataku z Enemy (bazuje na attackRadius)
-
-        // --- D. SKAKANIE NA PLATFORMY ---
+        // D. Akcje
+        HandleAttack();
         HandleJumpLogic();
     }
 
     private void HandleJumpLogic()
     {
-        // Ró¿nica wysokoœci (Y) i odleg³oœci poziomej (Z)
+        if (targetPlayer == null) return;
+
         float heightDifference = targetPlayer.position.y - transform.position.y;
         float horizontalDistance = Mathf.Abs(targetPlayer.position.z - transform.position.z);
 
-        // Warunki skoku:
-        // 1. Gracz jest wy¿ej ni¿ próg (np. na platformie)
-        // 2. Gracz jest blisko w poziomie (¿eby nie skakaæ gdy gracz jest 10 metrów dalej na dachu)
-        // 3. Jesteœmy na ziemi (IsGrounded z Entity)
+        // LOGIKA SKOKU:
+        // 1. Gracz musi byæ wy¿ej (heightDifference > jumpHeightThreshold)
+        // 2. Gracz musi byæ w zasiêgu skoku (horizontalDistance < jumpDistanceMax)
+        // 3. WA¯NE: Nie mo¿emy byæ bezpoœrednio pod graczem (horizontalDistance > jumpDistanceMin)
 
-        if (heightDifference > jumpHeightThreshold && horizontalDistance < jumpDistanceThreshold && IsGrounded && (currentHealth > 0))
+        bool isTargetHigher = heightDifference > jumpHeightThreshold;
+        bool isInJumpRange = horizontalDistance < jumpDistanceMax;
+        bool isNotUnderPlatform = horizontalDistance > jumpDistanceMin;
+
+        if (isTargetHigher && isInJumpRange && isNotUnderPlatform && IsGrounded && currentHealth>0)
         {
-            // Symulujemy naciœniêcie skoku
-            // W Entity.Jump() jest logika si³y skoku
-            // Musimy zresetowaæ DoubleJump lub pozwoliæ na skok
+            // Jeœli te warunki s¹ spe³nione, jesteœmy w idealnej pozycji "po skosie" do skoku
             Jump();
         }
     }
 
-    // Wizualizacja zasiêgu w edytorze
     private void OnDrawGizmosSelected()
     {
-        // Rysuje zasiêg wykrywania (Czerwony)
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, detectionRange);
 
-        // Rysuje zasiêg zgubienia poœcigu (¯ó³ty)
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, stopChaseRange);
+        // Wizualizacja strefy skoku (opcjonalne)
+        // Zielona linia to min dystans (martwa strefa), Niebieska to max
+        Gizmos.color = Color.green;
+        Gizmos.DrawLine(transform.position, transform.position + Vector3.forward * jumpDistanceMin);
+        Gizmos.color = Color.blue;
+        Gizmos.DrawLine(transform.position, transform.position + Vector3.forward * jumpDistanceMax);
     }
 }

@@ -35,8 +35,8 @@ public class Entity : MonoBehaviour
     [SerializeField] private float coyoteTime=0.2f;
     private float coyoteTimeCounterGround;
     private float coyoteTimeCounterWall;
-    [SerializeField] protected int currentHealth;
-    [SerializeField] protected int MAXHealth = 3;
+    [SerializeField] public int currentHealth;
+    [SerializeField] public int MAXHealth = 3;
     public bool died = false;
     protected bool IsAttacking=false;
     protected bool CanJump;
@@ -49,11 +49,16 @@ public class Entity : MonoBehaviour
     protected Vector3 velocity;
     private Light LightPoint;
     [SerializeField] private Light DircetionalLight;
-
+    [SerializeField] private HealthBar healthBar;
 
 
     protected virtual void Awake()
     {
+        if (healthBar != null)
+        {
+            healthBar.SetMaxHealth(MAXHealth);
+        } 
+
         currentHealth = MAXHealth;
         MoveAction = InputSystem.actions.FindAction("Move");
         jumpAction = InputSystem.actions.FindAction("Jump");
@@ -72,6 +77,7 @@ public class Entity : MonoBehaviour
     // Update is called once per frame
     protected virtual void Update()
     {
+        if (healthBar != null) healthBar.SetHealth(currentHealth);          
         Vector2 input = MoveAction.ReadValue<Vector2>();
         float horizontal = input.x;
         Vector3 velocity = new Vector3(0f, 0f, horizontal) * Walkspeed;
@@ -158,11 +164,21 @@ public class Entity : MonoBehaviour
     }
     protected void Die()
     {
+        rb.useGravity = true;
         anim.enabled = false;
         cl.enabled = false;
         died = true;
         rb.linearVelocity = new Vector3(rb.linearVelocity.x, 2, 0);
         rb.AddForceAtPosition(new Vector3(0, 1f, 0), Vector3.down, ForceMode.Impulse);
+        if(this.CompareTag("Player"))
+        {
+            Debug.Log("Gracz zgin¹³");
+            UnityEngine.SceneManagement.SceneManager.LoadScene("Game Over");
+        }
+        else
+        {
+            Debug.Log("Wróg zgin¹³");
+        }
     }
 
 
@@ -278,7 +294,7 @@ public class Entity : MonoBehaviour
         Gizmos.DrawWireSphere(attackPoint.position, attackRadius);
     }
 
-    protected virtual void TakeDamage(Transform attacker)
+    public virtual void TakeDamage(Transform attacker)
     {
         
         currentHealth = currentHealth - 1;
