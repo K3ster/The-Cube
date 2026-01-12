@@ -12,6 +12,7 @@ public class Entity : MonoBehaviour
     private readonly InputActionAsset InputActions;
     private InputAction MoveAction;
     private InputAction jumpAction;
+    private InputAction MainMenuAction;
     private InputAction AttackAction;
     protected Animator anim;
     protected SpriteRenderer sr;
@@ -21,7 +22,7 @@ public class Entity : MonoBehaviour
     [SerializeField] protected float attackRadius;
     [SerializeField] protected Transform attackPoint;
     [SerializeField] protected LayerMask whatIsTarget;
-
+    [SerializeField] private GameObject mainMenuPanel;
     [SerializeField] protected float Walkspeed = 2;
     [SerializeField] protected float JumpPower = 5;
     [SerializeField] protected float WallJumpPowerUp = 5; 
@@ -49,8 +50,10 @@ public class Entity : MonoBehaviour
     protected Vector3 velocity;
     private Light LightPoint;
     [SerializeField] private Light DircetionalLight;
-    [SerializeField] private HealthBar healthBar;
-
+    [SerializeField] protected HealthBar healthBar;
+    [Header("Jump Settings")] // Opcjonalnie dla porz¹dku
+    [SerializeField] private float timeBetweenJumps = 0.2f; // Czas blokady (np. 0.2s)
+    private float lastJumpTime;
 
     protected virtual void Awake()
     {
@@ -63,6 +66,7 @@ public class Entity : MonoBehaviour
         MoveAction = InputSystem.actions.FindAction("Move");
         jumpAction = InputSystem.actions.FindAction("Jump");
         AttackAction = InputSystem.actions.FindAction("Attack");
+        MainMenuAction = InputSystem.actions.FindAction("MainMenu");
         anim = GetComponentInChildren<Animator>();
         LightPoint = GetComponentInChildren<Light>();
         rb = GetComponent<Rigidbody>();
@@ -77,13 +81,35 @@ public class Entity : MonoBehaviour
     // Update is called once per frame
     protected virtual void Update()
     {
-        if (healthBar != null) healthBar.SetHealth(currentHealth);          
+        if (healthBar != null) healthBar.SetHealth(currentHealth);
         Vector2 input = MoveAction.ReadValue<Vector2>();
         float horizontal = input.x;
         Vector3 velocity = new Vector3(0f, 0f, horizontal) * Walkspeed;
+
         HandleMovement(velocity);
-        if(tr.position.y < 0) { LightPoint.enabled = true; DircetionalLight.enabled = false; }
+        if (MainMenuAction.WasPressedThisFrame())
+        {
+            mainMenuPanel.SetActive(true);
+        }
+        if (IsOnWall && DircetionalLight!= null)
+        {
+            if (horizontal != 0)
+            {
+                rb.constraints = RigidbodyConstraints.FreezeRotation | RigidbodyConstraints.FreezePositionY;
+            }
+            else
+            {
+                rb.constraints = RigidbodyConstraints.FreezeAll;
+            }
+        }
+        else if (!IsOnWall && !isGrounded && DircetionalLight != null) 
+        {
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+        }
+
+        if (tr.position.y < 0) { LightPoint.enabled = true; DircetionalLight.enabled = false; }
         else { LightPoint.enabled = false; DircetionalLight.enabled = true; }
+
         if (jumpAction.WasReleasedThisFrame()) rb.AddForceAtPosition(new Vector3(0, FallingPower, 0), Vector3.up, ForceMode.Impulse);
         if (AttackAction.WasPressedThisFrame() && Time.time >= lastAttackTime + attackCooldown)
         {
@@ -97,31 +123,21 @@ public class Entity : MonoBehaviour
         }
         HandleAnimations(horizontal);
         HandleFlip(horizontal);
-        
 
-
-        if (CanJump && jumpAction.WasPressedThisFrame() && ((coyoteTimeCounterGround > 0f || coyoteTimeCounterWall > 0f) || DoubleJump == 1))
+        if (CanJump && jumpAction.WasPressedThisFrame() &&
+                   ((coyoteTimeCounterGround > 0f || coyoteTimeCounterWall > 0f) || DoubleJump == 1) &&
+                   Time.time >= lastJumpTime + timeBetweenJumps)
         {
             Jump();
-        }
-        if (isGrounded)
-        {
-            coyoteTimeCounterGround = coyoteTime; // resetuj licznik
-        }
-        else
-        {
-            coyoteTimeCounterGround -= Time.deltaTime; // odliczaj czas
-        }
-        if (IsOnWall)
-        {
-            coyoteTimeCounterWall = coyoteTime; // resetuj licznik
-        }
-        else
-        {
-            coyoteTimeCounterWall -= Time.deltaTime; // odliczaj czas
+            lastJumpTime = Time.time; // Zapisujemy czas skoku
         }
 
+        // Logika liczników Coyote Time
+        if (isGrounded) coyoteTimeCounterGround = coyoteTime;
+        else coyoteTimeCounterGround -= Time.deltaTime;
 
+        if (IsOnWall) coyoteTimeCounterWall = coyoteTime;
+        else coyoteTimeCounterWall -= Time.deltaTime;
     }
     protected virtual void HandleAttack()
     {
@@ -162,7 +178,7 @@ public class Entity : MonoBehaviour
         else if (CanRun) rb.MovePosition(rb.position + velocity * Time.deltaTime);
         else if (!CanRun) rb.MovePosition(rb.position);
     }
-    protected void Die()
+    protected virtual void Die()
     {
         rb.useGravity = true;
         anim.enabled = false;
@@ -178,6 +194,10 @@ public class Entity : MonoBehaviour
         else
         {
             Debug.Log("Wróg zgin¹³");
+            if (WaveManager.instance != null)
+            {
+                WaveManager.instance.EnemyDefeated();
+            }
         }
     }
 
@@ -202,33 +222,45 @@ public class Entity : MonoBehaviour
             rb.constraints = RigidbodyConstraints.FreezeRotation;
             IsJumping = false;
             DoubleJump++;
-            //rb.AddForceAtPosition(new Vector3(0, JumpPower-3f, 0), Vector3.up, ForceMode.Impulse);
-            if (coyoteTimeCounterWall == coyoteTime) {
+
+            coyoteTimeCounterWall = 0f; 
+            
+
+            if (coyoteTimeCounterWall == coyoteTime)
+            { 
+
+                float tempCoyote = IsOnWall ? coyoteTime : coyoteTimeCounterWall; 
+
                 if (!facingRight) { rb.AddForceAtPosition(new Vector3(0, WallJumpPowerUp, WallJumpPowerLeft), transform.position, ForceMode.Impulse); }
                 else { rb.AddForceAtPosition(new Vector3(0, WallJumpPowerUp, -WallJumpPowerLeft), transform.position, ForceMode.Impulse); }
             }
-            else if (coyoteTimeCounterWall < coyoteTime)
+            else
             {
                 if (facingRight) { rb.AddForceAtPosition(new Vector3(0, WallJumpPowerUp, WallJumpPowerLeft), transform.position, ForceMode.Impulse); }
                 else { rb.AddForceAtPosition(new Vector3(0, WallJumpPowerUp, -WallJumpPowerLeft), transform.position, ForceMode.Impulse); }
             }
-
-
         }
-        else if ((DoubleJump <= 2) && !IsOnWall )
+        else if ((DoubleJump <= 2) && !IsOnWall)
         {
             DoubleJump++;
-            if (DoubleJump == 1) { rb.AddForceAtPosition(new Vector3(0, JumpPower, 0), Vector3.up, ForceMode.Impulse); IsJumping = true; }
+
+            if (DoubleJump == 1)
+            {
+                // Pierwszy skok - standardowy
+                rb.AddForceAtPosition(new Vector3(0, JumpPower, 0), Vector3.up, ForceMode.Impulse);
+                IsJumping = true;
+            }
             else if (DoubleJump == 2)
             {
-                rb.AddForceAtPosition(new Vector3(0, 1f, 0), Vector3.down, ForceMode.Impulse);
-                rb.AddForceAtPosition(new Vector3(0, JumpPower - 2f, 0), Vector3.up, ForceMode.Impulse); IsJumping = true; IsJumping = false;
+               Vector3 vel = rb.linearVelocity;
+                vel.y = 0;
+                rb.linearVelocity = vel;
+
+                rb.AddForceAtPosition(new Vector3(0, JumpPower, 0), Vector3.up, ForceMode.Impulse);
+
+                IsJumping = true;
             }
-
         }
-
-
-
     }
 
 
@@ -252,7 +284,7 @@ public class Entity : MonoBehaviour
             IsJumping = false;
 
         }
-        if (collision.gameObject.CompareTag("Wall"))
+        if (collision.gameObject.CompareTag("Wall") && this.gameObject.CompareTag("Player"))
         {
             IsOnWall = true;
             rb.constraints = RigidbodyConstraints.FreezeAll;
@@ -320,5 +352,16 @@ public class Entity : MonoBehaviour
         }
         StartCoroutine(DamageFeedback());
     }
+    // Metoda do ustawiania statystyk z poziomu WaveManagera
+    public void SetupEnemy(int newMaxHealth)
+    {
+        MAXHealth = newMaxHealth;
+        currentHealth = newMaxHealth; // Resetujemy obecne ¿ycie do nowego maksa
 
+        if (healthBar != null)
+        {
+            healthBar.SetMaxHealth(MAXHealth);
+            healthBar.SetHealth(currentHealth);
+        }
+    }
 }

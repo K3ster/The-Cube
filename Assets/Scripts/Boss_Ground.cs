@@ -8,9 +8,10 @@ public class Boss_Ground : Enemy
     [SerializeField] private float runSpeed = 4f;
 
     [Header("Ataki")]
-    [SerializeField] private float globalAttackCooldown = 2f; // Czas przerwy miêdzy atakami
-    [SerializeField] private float minRangeForWave = 3f;      // Minimalny dystans, ¿eby u¿yæ fali zamiast ataku wrêcz
-    [SerializeField] private float heightThresholdForAir = 2.5f; // Jak wysoko musi byæ gracz, ¿eby u¿yæ kuli ognia
+    [SerializeField] private float globalAttackCooldown = 2f; // To zostaje dla ataków specjalnych
+    [SerializeField] private float meleeAttackCooldown = 0.8f; // NOWE: Krótka przerwa dla ataku z bliska
+    [SerializeField] private float minRangeForWave = 3f;
+    [SerializeField] private float heightThresholdForAir = 2.5f;
 
     [Header("Prefaby Ataków")]
     [SerializeField] private GameObject groundFireEffectPrefab; // Prefab wybuchu z ziemi (Fala)
@@ -21,17 +22,27 @@ public class Boss_Ground : Enemy
     private bool isActivated = false;
     private float attackTimer = 0f;
     private bool isPerformingSpecialAttack = false; // Blokada ruchu podczas specjali
+    [SerializeField] private GameObject Portal; // Prefab wybuchu z ziemi (Fala)
+
 
     protected override void Awake()
     {
         base.Awake();
     }
-
+    protected override void Die()
+    {
+                base.Die();
+        // Tworzymy portal po œmierci bossa
+        if (Portal != null)
+        {
+            Portal.SetActive(true);
+        }
+    }
     protected override void Update()
     {
         // Licznik cooldownu
         if (attackTimer > 0) attackTimer -= Time.deltaTime;
-
+        if (healthBar != null) healthBar.SetHealth(currentHealth);
         if (!isActivated)
         {
             // Faza 1: Patrol i szukanie gracza
@@ -141,9 +152,9 @@ public class Boss_Ground : Enemy
     private void PerformMeleeAttack()
     {
         Debug.Log("BOSS: Atak Wrêcz!");
-        anim.SetTrigger("attack"); // Wywo³uje animacjê, która powinna mieæ Event 'DamageTargets'
-        attackTimer = globalAttackCooldown;
-        // W Entity.cs HandleAttack blokuje ruch, wiêc to wystarczy
+        anim.SetTrigger("attack");
+        // U¿ywamy krótszego czasu, ¿eby boss szybciej ponowi³ atak
+        attackTimer = meleeAttackCooldown;
     }
 
     // --- ATAK 2: FALA LAVA BUBBLES (Pionowe wybicia z ziemi) ---

@@ -1,3 +1,4 @@
+using Unity.AppUI.UI;
 using UnityEngine;
 
 public class MainMenu : MonoBehaviour
@@ -13,9 +14,14 @@ public class MainMenu : MonoBehaviour
     {
         
     }
+
     public void Button_StartGame()
     {
-        UnityEngine.SceneManagement.SceneManager.LoadScene("SampleScene");
+        UnityEngine.SceneManagement.SceneManager.LoadScene("SaveScene");
+    }
+    public void Button_MenuGame()
+    {
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Main Menu");
     }
     public void Button_EndGame()
     {
