@@ -94,6 +94,6 @@ Enemy behavior is built around a hierarchical **Finite State Machine (FSM)** inh
 
 * **Title:** *Gra platformowa* ("THE CUBE")
 * **Author:** Michał Ginalski
-* **Degree:** Bachelor of Engineering (Inżynier) in Computer Science
-* **Institution:** Rzeszów University of Technology (Politechnika Rzeszowska im. Ignacego Łukasiewicza), Faculty of Electrical and Computer Engineering
+* **Degree:** Bachelor of Engineering in Computer Science
+* **Institution:** Rzeszów University of Technology (Politechnika Rzeszowska im. Ignacego Łukasiewicza)
 * **Year:** 2026
