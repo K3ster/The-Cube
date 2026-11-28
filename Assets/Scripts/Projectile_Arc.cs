@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 
 public class Projectile_Arc : MonoBehaviour
 {
@@ -6,71 +7,74 @@ public class Projectile_Arc : MonoBehaviour
     private Vector3 targetPosition;
     private float flightDuration;
     private float arcHeight;
-    private float progress = 0f;
+
+    // ZMIENNA, KTÓR¥ MUSISZ RESETOWAÆ:
+    private float timeElapsed = 0f;
     private bool isFlying = false;
 
     public void Setup(Vector3 target, float duration, float height)
     {
+        // 1. Ustawienie nowych danych
         startPosition = transform.position;
         targetPosition = target;
         flightDuration = duration;
         arcHeight = height;
-        isFlying = true;
 
-        // Zniszcz po czasie d³u¿szym ni¿ lot (zabezpieczenie)
-        Destroy(gameObject, duration + 1f);
+        // 2. KLUCZOWE: Reset stanu "zu¿ytego" obiektu
+        timeElapsed = 0f; // Zerujemy licznik czasu!
+        isFlying = true;  // Pozwalamy mu znowu lataæ
+
+        // 3. Obs³uga wy³¹czania (zamiast Destroy)
+        StopAllCoroutines(); // Zatrzymaj stare liczniki, jeœli jakieœ wisz¹
+        StartCoroutine(DisableAfterLifeTime(duration + 0.2f)); // Dodajemy margines b³êdu
     }
 
     void Update()
     {
         if (!isFlying) return;
 
-        // Zwiêkszamy postêp
-        progress += Time.deltaTime / flightDuration;
+        // Zwiêkszamy licznik
+        timeElapsed += Time.deltaTime;
 
-        if (progress >= 1f)
+        // Obliczamy % drogi (0 do 1)
+        float linearT = timeElapsed / flightDuration;
+
+        if (linearT >= 1f)
         {
-            Destroy(gameObject);
+            // Dolecia³ do koñca
+            isFlying = false;
+            // Tu mo¿na dodaæ efekt wybuchu
+            gameObject.SetActive(false); // Wy³¹czamy go
             return;
         }
 
-        // 1. Obliczamy NOW¥ pozycjê
-        Vector3 nextPosition = Vector3.Lerp(startPosition, targetPosition, progress);
-        float heightOffset = arcHeight * 4 * progress * (1 - progress);
-        nextPosition.y += heightOffset;
+        // Matematyka paraboli (dla przypomnienia)
+        float heightOffset = Mathf.Sin(Mathf.PI * linearT) * arcHeight;
+        Vector3 currentPos = Vector3.Lerp(startPosition, targetPosition, linearT);
+        currentPos.y += heightOffset;
 
-        // --- TU JEST ZMIANA: ROTACJA ---
-        // Obliczamy wektor kierunku: Gdzie bêdê (nextPosition) MINUS gdzie jestem teraz (transform.position)
-        Vector3 direction = nextPosition - transform.position;
-
-        // Jeœli wektor nie jest zerowy (¿eby unikn¹æ b³êdów), obracamy obiekt
-        if (direction != Vector3.zero)
-        {
-            transform.rotation = Quaternion.LookRotation(direction);
-        }
-        // -------------------------------
-
-        // Aktualizujemy pozycjê
-        transform.position = nextPosition;
+        transform.position = currentPos;
     }
 
+    // Zamiast Destroy u¿ywamy tego:
+    private IEnumerator DisableAfterLifeTime(float time)
+    {
+        yield return new WaitForSeconds(time);
+        if (gameObject.activeInHierarchy)
+        {
+            gameObject.SetActive(false);
+        }
+    }
+
+    // Jeœli pocisk ma kolizjê (np. Trigger), te¿ musisz go wy³¹czyæ, a nie niszczyæ
     void OnTriggerEnter(Collider other)
     {
-        // Zabezpieczenie przed natychmiastowym wybuchem przy starcie z ziemi
-        if (other.CompareTag("Ground") && progress < 0.1f) return;
-
         if (other.CompareTag("Player"))
         {
             Entity player = other.GetComponent<Entity>();
-            if (player != null)
-            {
-                player.TakeDamage(transform);
-            }
-            Destroy(gameObject);
-        }
-        else if (other.CompareTag("Ground"))
-        {
-            Destroy(gameObject);
+            if (player != null) player.TakeDamage(transform);
+
+            gameObject.SetActive(false); // Wy³¹cz po trafieniu
         }
     }
 }

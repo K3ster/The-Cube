@@ -1,5 +1,6 @@
-using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 
 public class Boss_Ground : Enemy
 {
@@ -24,11 +25,43 @@ public class Boss_Ground : Enemy
     private bool isPerformingSpecialAttack = false; // Blokada ruchu podczas specjali
     [SerializeField] private GameObject Portal; // Prefab wybuchu z ziemi (Fala)
 
-
+    // Dodaj to do zmiennych klasy Boss_Ground
+    private List<GameObject> groundFirePool = new List<GameObject>();
+    [SerializeField] private int poolSize = 5; // Ile pocisków trzymaæ w gotowoœci
     protected override void Awake()
     {
         base.Awake();
+        InitializePool();
     }
+
+    // Metoda wype³niaj¹ca basen na starcie
+    private void InitializePool()
+    {
+        for (int i = 0; i < poolSize; i++)
+        {
+            GameObject obj = Instantiate(groundFireEffectPrefab);
+            obj.SetActive(false); // Wy³¹czamy je na start
+            groundFirePool.Add(obj);
+        }
+    }
+
+    // Metoda wyci¹gaj¹ca obiekt z basenu
+    private GameObject GetPooledFireEffect()
+    {
+        // 1. Szukamy nieaktywnego
+        foreach (GameObject obj in groundFirePool)
+        {
+            if (!obj.activeInHierarchy) return obj;
+        }
+
+        // 2. Jeœli nie ma wolnych -> KONIECZNIE stwórz nowy (Expandable Pool)
+        // Bez tego Boss siê zatnie, jeœli zabraknie pocisków!
+        GameObject newObj = Instantiate(groundFireEffectPrefab);
+        newObj.SetActive(false);
+        groundFirePool.Add(newObj);
+        return newObj;
+    }
+
     protected override void Die()
     {
                 base.Die();
@@ -162,46 +195,40 @@ public class Boss_Ground : Enemy
     {
         isPerformingSpecialAttack = true;
         attackTimer = globalAttackCooldown;
-        Debug.Log("BOSS: Gejzery z ziemi!");
         anim.SetTrigger("attack2");
+        yield return new WaitForSeconds(0.3f); // Chwila na animacjê zamachu
 
         Vector3 forwardDir = facingRight ? Vector3.forward : Vector3.back;
-
-        // Ustalamy poziom pod³ogi (zak³adamy, ¿e stopy bossa s¹ na ziemi)
         float floorY = transform.position.y;
 
-        // Pêtla tworz¹ca 3 gejzery oddalaj¹ce siê od bossa
-        for (float i = 1; i <= 3; i=i+0.5f)
+        for (float i = 1; i <= 3; i = i + 0.5f)
         {
-            // 1. Obliczamy punkt na ziemi przed bossem
-            // i * 2.5f -> pierwszy 2.5m, drugi 5.0m, trzeci 7.5m
             Vector3 spawnPosition = transform.position + (forwardDir * (i * 1.8f));
-            spawnPosition.y = floorY; // Ustawiamy idealnie na pod³odze
+            spawnPosition.y = floorY;
 
-            if (groundFireEffectPrefab != null)
+            GameObject projectile = GetPooledFireEffect();
+
+            if (projectile != null)
             {
-                // Tworzymy pocisk na ziemi
-                GameObject projectile = Instantiate(groundFireEffectPrefab, spawnPosition, Quaternion.identity);
+                projectile.transform.position = spawnPosition;
+                projectile.SetActive(true); 
 
                 Projectile_Arc arcScript = projectile.GetComponent<Projectile_Arc>();
                 if (arcScript != null)
                 {
-                    // 2. Konfiguracja skoku a'la Mario
-                    // Start = spawnPosition
-                    // Cel = spawnPosition (to sprawi, ¿e ruch poziomy bêdzie zerowy, tylko góra-dó³)
-
-                    // Setup(Cel, Czas lotu, Wysokoœæ)
-                    // Czas: 1.5s (powolne opadanie)
-                    // Wysokoœæ: 4.0f (wysoki skok)
-                    arcScript.Setup(spawnPosition, 2f, 1.0f);
+                    arcScript.Setup(spawnPosition, 2f, 1.0f); 
                 }
             }
+            else
+            {
+                Debug.LogWarning("BOSS: Brak wolnych pocisków w puli!");
+            }
 
-            // OpóŸnienie miêdzy kolejnymi gejzerami (efekt fali)
             yield return new WaitForSeconds(0.3f);
         }
 
         yield return new WaitForSeconds(0.5f);
+
         isPerformingSpecialAttack = false;
     }
 
@@ -211,7 +238,7 @@ public class Boss_Ground : Enemy
         isPerformingSpecialAttack = true;
         attackTimer = globalAttackCooldown;
         Debug.Log("BOSS: Atak w powietrze!");
-        anim.SetTrigger("attackUp"); // Opcjonalna animacja ataku w górê
+        anim.SetTrigger("attack3"); // Opcjonalna animacja ataku w górê
 
         yield return new WaitForSeconds(0.3f); // Chwila na animacjê zamachu
 
@@ -246,5 +273,11 @@ public class Boss_Ground : Enemy
         Gizmos.DrawWireSphere(transform.position, detectionRange);
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, minRangeForWave);
+    }
+    private void OnDrawGizmos()
+    {
+        if (pointA != null) Gizmos.DrawWireSphere(pointA.transform.position, 0.5f);
+        if (pointB != null) Gizmos.DrawWireSphere(pointB.transform.position, 0.5f);
+        if (attackPoint != null) Gizmos.DrawWireSphere(attackPoint.position, attackRadius);
     }
 }

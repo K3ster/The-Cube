@@ -7,16 +7,7 @@ public class Enemy_F : Enemy
     private bool isStunned = false;
     private Coroutine stunCoroutine;
     protected float Y;
-    protected override void Awake()
-    {
-        base.Awake();
-        if (rb != null)
-        {
-            rb.useGravity = false;
-            rb.linearDamping = 1f;
-        }
-        Y = tr.position.y;
-    }
+
 
     protected override void Update()
     {
@@ -66,5 +57,12 @@ public class Enemy_F : Enemy
 
         isStunned = false;
         stunCoroutine = null;
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (pointA != null) Gizmos.DrawWireSphere(pointA.transform.position, 0.5f);
+        if (pointB != null) Gizmos.DrawWireSphere(pointB.transform.position, 0.5f);
+        if (attackPoint != null) Gizmos.DrawWireSphere(attackPoint.position, attackRadius);
     }
 }

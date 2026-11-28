@@ -1,6 +1,7 @@
+using TMPro; // U¿ywaj TMPro dla tekstów
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro; // U¿ywaj TMPro dla tekstów
+using PixeLadder.EasyTransition;
 
 public class MenuUI : MonoBehaviour
 {
@@ -13,6 +14,7 @@ public class MenuUI : MonoBehaviour
     public Button[] levelButtons;
     // Przypisz tu teksty pod przyciskami (np. "Best: 12s | Last: 15s")
     public TextMeshProUGUI[] levelStatsTexts;
+    [SerializeField] private TransitionEffect effect;
 
     private void Start()
     {
@@ -73,7 +75,7 @@ public class MenuUI : MonoBehaviour
     // Podepnij pod przyciski Level 1, Level 2... (jako parametr wpisz nazwê sceny)
     public void LoadLevelScene(string sceneName)
     {
-        UnityEngine.SceneManagement.SceneManager.LoadScene(sceneName);
+        SceneTransitioner.Instance.LoadScene(sceneName, effect);
     }
 
     // Pomocnicza funkcja do ³adnego wyœwietlania czasu

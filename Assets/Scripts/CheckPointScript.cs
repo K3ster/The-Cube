@@ -1,9 +1,10 @@
 using UnityEngine;
-
+using System.Collections; // Potrzebne do Coroutine
 public class CheckPointScript : MonoBehaviour
 {
     private Collider col;
     private RespawnScript respawn;
+    [SerializeField] private GameObject checkpointTextUI;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -22,8 +23,19 @@ public class CheckPointScript : MonoBehaviour
         {
 
                 respawn.respawnPoint = this.gameObject;
-                col.enabled = false;
+            if (checkpointTextUI != null)
+            {
+                StartCoroutine(ShowCheckpointMessage());
+            }
+
+            col.enabled = false;
                 
         }
+    }
+    IEnumerator ShowCheckpointMessage()
+    {
+        checkpointTextUI.SetActive(true); // Poka¿ napis
+        yield return new WaitForSeconds(3.0f); // Czekaj 3 sekundy
+        checkpointTextUI.SetActive(false); // Ukryj napis
     }
 }

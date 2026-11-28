@@ -114,5 +114,6 @@ public class Enemy : Entity
     {
         if (pointA != null) Gizmos.DrawWireSphere(pointA.transform.position, 0.5f);
         if (pointB != null) Gizmos.DrawWireSphere(pointB.transform.position, 0.5f);
+        if (attackPoint != null) Gizmos.DrawWireSphere(attackPoint.position, attackRadius);
     }
 }

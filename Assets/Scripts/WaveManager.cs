@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using TMPro; // NOWE: Wymagane do obs³ugi tekstu (jeœli u¿ywasz Legacy Text, zmieñ na UnityEngine.UI)
 
 public class WaveManager : MonoBehaviour
 {
@@ -12,10 +13,8 @@ public class WaveManager : MonoBehaviour
         public GameObject enemyPrefab;
         public int enemyCount = 3;
         public int enemyHealth = 3;
-
-        [Tooltip("Numer punktu z listy Spawn Points, z którego wyjd¹ wrogowie (0 to pierwszy, 1 to drugi itd.)")]
-        public int spawnPointIndex = 0; // NOWOŒÆ: Wybór konkretnego punktu
-        public float timeBetweenSpawns = 1.0f; // NOWOŒÆ: Odstêp czasu miêdzy wrogami w tej samej fali
+        public int spawnPointIndex = 0;
+        public float timeBetweenSpawns = 1.0f;
     }
 
     [Header("Konfiguracja Fal")]
@@ -23,21 +22,32 @@ public class WaveManager : MonoBehaviour
     public float timeBetweenWaves = 2f;
 
     [Header("Referencje")]
-    public Transform[] spawnPoints; // Tu wrzucasz swoje punkty (Empty Objects)
+    public Transform[] spawnPoints;
     public GameObject portal;
+
+    [Header("UI - Komunikaty")] // NOWE SEKCJA
+    public TextMeshProUGUI waveInfoText; // Przypisz tutaj obiekt Text z Canvasa
+    public float textDuration = 3f;      // Jak d³ugo napis ma wisieæ na ekranie
 
     private int currentWaveIndex = 0;
     private int enemiesAlive = 0;
     private bool levelCompleted = false;
+    private bool isWaitingForWave = false;
 
     void Awake()
     {
         if (instance == null) instance = this;
+        isWaitingForWave = false;
+        levelCompleted = false;
     }
 
     void Start()
     {
         if (portal != null) portal.SetActive(false);
+
+        // NOWE: Na starcie wyczyœæ tekst, ¿eby nic nie wisia³o
+        if (waveInfoText != null) waveInfoText.text = "";
+
         if (waves.Length > 0)
         {
             StartCoroutine(StartNextWave());
@@ -50,6 +60,8 @@ public class WaveManager : MonoBehaviour
 
     IEnumerator StartNextWave()
     {
+        isWaitingForWave = true;
+
         yield return new WaitForSeconds(timeBetweenWaves);
 
         if (currentWaveIndex < waves.Length)
@@ -57,12 +69,21 @@ public class WaveManager : MonoBehaviour
             WaveDefinition currentWave = waves[currentWaveIndex];
             Debug.Log($"Start: {currentWave.waveName}");
 
+            // --- NOWE: Wyœwietlanie komunikatu ---
+            if (waveInfoText != null)
+            {
+                waveInfoText.text = $"{currentWave.waveName}\nKill all enemies!";
+                // Odalamy korutynê, która wyczyœci tekst po czasie
+                StartCoroutine(HideTextAfterDelay());
+            }
+            // -------------------------------------
+
             enemiesAlive = currentWave.enemyCount;
 
-            // Uruchamiamy proces spawnowania wrogów po kolei
             StartCoroutine(SpawnWaveRoutine(currentWave));
 
             currentWaveIndex++;
+            isWaitingForWave = false;
         }
         else
         {
@@ -70,13 +91,21 @@ public class WaveManager : MonoBehaviour
         }
     }
 
-    // Ta funkcja teraz "dawkuje" wrogów, ¿eby nie spadali na siebie
+    // --- NOWE: Funkcja czyszcz¹ca tekst ---
+    IEnumerator HideTextAfterDelay()
+    {
+        yield return new WaitForSeconds(textDuration);
+        if (waveInfoText != null)
+        {
+            waveInfoText.text = "";
+        }
+    }
+
     IEnumerator SpawnWaveRoutine(WaveDefinition waveSettings)
     {
-        // Zabezpieczenie: sprawdzamy czy index punktu istnieje
         if (waveSettings.spawnPointIndex >= spawnPoints.Length)
         {
-            Debug.LogError($"B³¹d w fali {waveSettings.waveName}: Wybra³eœ SpawnPoint {waveSettings.spawnPointIndex}, a masz tylko {spawnPoints.Length} punktów!");
+            Debug.LogError($"Error in wave {waveSettings.waveName}: wrong index number!");
             yield break;
         }
 
@@ -84,17 +113,14 @@ public class WaveManager : MonoBehaviour
 
         for (int i = 0; i < waveSettings.enemyCount; i++)
         {
-            // 1. Tworzymy wroga w wybranym punkcie
             GameObject newEnemy = Instantiate(waveSettings.enemyPrefab, selectedSpawnPoint.position, Quaternion.identity);
 
-            // 2. Ustawiamy HP
             Entity enemyScript = newEnemy.GetComponent<Entity>();
             if (enemyScript != null)
             {
                 enemyScript.SetupEnemy(waveSettings.enemyHealth);
             }
 
-            // 3. Czekamy chwilê przed zrespieniem kolejnego (¿eby nie stali jeden w drugim)
             yield return new WaitForSeconds(waveSettings.timeBetweenSpawns);
         }
     }
@@ -104,9 +130,9 @@ public class WaveManager : MonoBehaviour
         if (levelCompleted) return;
 
         enemiesAlive--;
-        // Debug.Log("Zosta³o wrogów: " + enemiesAlive);
+        if (enemiesAlive < 0) enemiesAlive = 0;
 
-        if (enemiesAlive <= 0)
+        if (enemiesAlive <= 0 && !isWaitingForWave)
         {
             StartCoroutine(StartNextWave());
         }
@@ -114,8 +140,18 @@ public class WaveManager : MonoBehaviour
 
     void LevelComplete()
     {
+        if (levelCompleted) return;
+
         levelCompleted = true;
-        Debug.Log("Poziom ukoñczony!");
+        Debug.Log("LEVEL COMPLETED!");
+
+        // NOWE: Info o koñcu gry
+        if (waveInfoText != null)
+        {
+            waveInfoText.text = "LEVEL COMPLETED!";
+            // Tutaj nie czyszczê tekstu, niech wisi jako info o wygranej
+        }
+
         if (portal != null) portal.SetActive(true);
     }
 }

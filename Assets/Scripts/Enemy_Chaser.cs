@@ -153,6 +153,7 @@ public class Enemy_Chaser : Enemy
         // Rysowanie strefy ataku
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(attackPoint.position, detectionRange);
+        
 
         // RYSOWANIE CZUJNIKÓW (¿ebyœ widzia³ w edytorze jak to dzia³a)
         Vector3 forwardDir = facingRight ? Vector3.forward : Vector3.back;
@@ -167,5 +168,12 @@ public class Enemy_Chaser : Enemy
         Vector3 headPos = transform.position + Vector3.up - new Vector3(0f,0.5f,0f);
         Vector3 lookUpDir = (forwardDir + Vector3.up).normalized;
         Gizmos.DrawLine(headPos, headPos + lookUpDir * platformCheckDistance);
+
+    }
+    private void OnDrawGizmos()
+    {
+        if (pointA != null) Gizmos.DrawWireSphere(pointA.transform.position, 0.5f);
+        if (pointB != null) Gizmos.DrawWireSphere(pointB.transform.position, 0.5f);
+        if (attackPoint != null) Gizmos.DrawWireSphere(attackPoint.position, attackRadius);
     }
 }

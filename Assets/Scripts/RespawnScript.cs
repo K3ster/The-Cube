@@ -19,7 +19,7 @@ public class RespawnScript : MonoBehaviour
         if (other.gameObject.CompareTag("Player"))
         {
             player.transform.position = respawnPoint.transform.position;
-            player.currentHealth--;
+            player.TakeDamage(null);
             if (player.currentHealth <= 0)
             {
                 Debug.Log("Game Over");
@@ -27,4 +27,5 @@ public class RespawnScript : MonoBehaviour
             }
         }
     }
+
 }

@@ -15,6 +15,10 @@ public class SettingsMenu : MonoBehaviour
         Application.Quit();
         Debug.Log("Game has been exited.");
     }
+    public void Button_MenuGame()
+    {
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Main Menu");
+    }
     void Start()
     {
         // --- 1. OBS£UGA GRAFIKI (Automatyczna) ---

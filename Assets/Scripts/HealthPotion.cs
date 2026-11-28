@@ -21,8 +21,13 @@ public class HealthPotion : MonoBehaviour
             Entity player = other.GetComponent<Entity>();
             if (player != null)
             {
+                
                 player.currentHealth=player.MAXHealth;
                 Destroy(gameObject);
+                if (player.heartSystem != null)
+                {
+                    player.heartSystem.UpdateHearts(player.currentHealth); // Aktualizuj serca (Gracz)
+                }
             }
             
         }
